@@ -1268,8 +1268,8 @@ function renderDetail(){
   const bits = [];
   const sv = servesWords(scaleServes(r.servings, view.scale));
   if(sv) bits.push(sv.charAt(0).toUpperCase() + sv.slice(1));
-  if(r.prep) bits.push(r.prep + " min prep");
-  if(r.cook) bits.push(r.cook + " min cook");
+  if(r.prep) bits.push(minsWords(r.prep) + " prep");
+  if(r.cook) bits.push(minsWords(r.cook) + " cook");
   if((r.tags||[]).length) bits.push(r.tags.join(", "));
   if(r.source) bits.push(r.source);
   $("dMeta").innerHTML = bits.map(esc).join(" &nbsp;·&nbsp; ");
@@ -1314,10 +1314,10 @@ function renderDetail(){
   $("cardIng").classList.toggle("hidden", !(r.ingredients||[]).length);
 
   const mth = $("dMth"); mth.innerHTML = "";
-  (r.method||[]).forEach(s=>{ const li=document.createElement("li"); li.textContent=s; mth.appendChild(li); });
+  (r.method||[]).forEach(s=>{ const li=document.createElement("li"); li.textContent=friendlyTimes(s); mth.appendChild(li); });
   $("cardMth").classList.toggle("hidden", !(r.method||[]).length);
 
-  $("dNotes").textContent = r.notes || "";
+  $("dNotes").textContent = friendlyTimes(r.notes || "");
   $("cardNotes").classList.toggle("hidden", !r.notes);
 
   const cm = $("dCmts"); cm.innerHTML = "";
@@ -1638,7 +1638,7 @@ function drawPlan(r){
     svg += '<line x1="' + x(m).toFixed(1) + '" y1="' + TOP + '" x2="' + x(m).toFixed(1)
         + '" y2="' + (H-18) + '" style="stroke:var(--grid)" stroke-width="1"/>'
         + '<text x="' + x(m).toFixed(1) + '" y="' + (H-6) + '" font-size="9" text-anchor="middle" '
-        + 'style="fill:var(--muted)">' + (m >= 60 ? (m/60) + "h" : m) + '</text>';
+        + 'style="fill:var(--muted)">' + (m >= 60 ? Math.floor(m/60) + "h" + (m % 60 ? String(m % 60).padStart(2,"0") : "") : m) + '</text>';
   }
   order.forEach((t,i)=>{
     const y = TOP + i * ROW;
@@ -1806,7 +1806,7 @@ function cookDraw(){
   const card = document.createElement("div");
   card.className = "stepcard";
   card.innerHTML = '<div class="n">Step ' + (i+1) + '</div>'
-    + '<div class="tx">' + esc(steps[i]) + '</div>'
+    + '<div class="tx">' + esc(friendlyTimes(steps[i])) + '</div>'
     + '<div class="tap">Tap when this one is done</div>';
   card.addEventListener("click", ()=>{
     cook.done.add(i);
@@ -1818,7 +1818,7 @@ function cookDraw(){
   if(steps[i+1]){
     const nx = document.createElement("div");
     nx.className = "nextup";
-    nx.innerHTML = "<b>Next</b>" + esc(steps[i+1]);
+    nx.innerHTML = "<b>Next</b>" + esc(friendlyTimes(steps[i+1]));
     body.appendChild(nx);
   }
   cookFoot(r, steps[i]);
@@ -1997,9 +1997,22 @@ function timerOptions(r){
   return out.sort((a,b)=>a-b).slice(0, 6);
 }
 function minsWords(n){
+  n = Math.round(n);
   if(n < 60) return n + " min";
   const h = Math.floor(n / 60), m = n % 60;
-  return h + " hr" + (m ? " " + m : "");
+  return h + " h" + (m ? " " + m + " min" : "");
+}
+/* "1.5 to 2 hours" in a recipe reads as "1 h 30 min to 2 h". Only the fractions that can mean
+   one thing are touched: a quarter, a half, three quarters. */
+function friendlyTimes(text){
+  const part = { "25":15, "5":30, "50":30, "75":45 };
+  const say = (h, f) => minsWords(Number(h) * 60 + (f ? part[f] : 0));
+  return String(text || "")
+    .replace(/(?<![\d.])(\d+)\.(25|5|50|75)(\s*(?:-|to|\u2013)\s*)(\d+)(?:\.(25|5|50|75))?\s*(?:hours?|hrs?)\b/gi,
+             (m, h1, f1, mid, h2, f2) => say(h1, f1) + mid + say(h2, f2))
+    .replace(/(?<![\d.])(\d+)(\s*(?:-|to|\u2013)\s*)(\d+)\.(25|5|50|75)\s*(?:hours?|hrs?)\b/gi,
+             (m, h1, mid, h2, f2) => say(h1) + mid + say(h2, f2))
+    .replace(/(?<![\d.])(\d+)\.(25|5|50|75)\s*(?:hours?|hrs?)\b/gi, (m, h, f) => say(h, f));
 }
 function timerPresets(){
   const r = byId(view.id);
