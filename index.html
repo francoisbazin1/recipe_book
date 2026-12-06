@@ -570,6 +570,24 @@
       did nothing, which happens on an iPhone when the app is on the home screen.</div>
     </div>
     <div class="card">
+      <h2>AUTOMATIC BACKUP</h2>
+      <div class="noteline" id="syncStatus" style="margin-bottom:12px"></div>
+      <div id="syncOffBox">
+        <label class="f">Backup code</label>
+        <input type="password" id="syncToken" placeholder="Starts with github_pat_" autocomplete="off">
+        <button class="ghostbtn wide" id="syncOn" style="margin-top:12px">Turn it on</button>
+      </div>
+      <div id="syncOnBox" class="hidden">
+        <div class="exportrow">
+          <button class="ghostbtn" id="syncGo">Back up now</button>
+          <button class="ghostbtn" id="syncPull">Bring everything back</button>
+          <button class="ghostbtn danger" id="syncStop">Turn it off</button>
+        </div>
+      </div>
+      <div class="hint">With this on, every recipe and photo is saved away from the phone as you go,
+      with nothing to remember. On a new phone, paste the same code and bring everything back.</div>
+    </div>
+    <div class="card">
       <h2>KEEPING IT SAFE</h2>
       <div class="exportrow">
         <button class="ghostbtn" id="btnShareBackup">Send a copy to yourself</button>
@@ -775,7 +793,7 @@ function load(){
   /* first open: the three out of the book, so it is not an empty shell */
   return { recipes: JSON.parse(JSON.stringify(STARTER)), name:"", sub:"", theme:null };
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(db)); syncSoon(); }
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const uid = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
@@ -793,7 +811,7 @@ function idb(){
 async function imgPut(id,val){
   const d = await idb();
   return new Promise((res,rej)=>{ const t=d.transaction(STORE,"readwrite");
-    t.objectStore(STORE).put(val,id); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); });
+    t.objectStore(STORE).put(val,id); t.oncomplete=()=>{ syncDirty(id); res(); }; t.onerror=()=>rej(t.error); });
 }
 async function imgGet(id){
   if(!id) return null;
@@ -804,7 +822,7 @@ async function imgGet(id){
 async function imgDel(id){
   const d = await idb();
   return new Promise((res,rej)=>{ const t=d.transaction(STORE,"readwrite");
-    t.objectStore(STORE).delete(id); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); });
+    t.objectStore(STORE).delete(id); t.oncomplete=()=>{ syncDirty(id); res(); }; t.onerror=()=>rej(t.error); });
 }
 async function imgKeys(){
   const d = await idb();
@@ -930,6 +948,7 @@ $("appTitle").addEventListener("click", async ()=>{
 
 /* ---------- tabs ---------- */
 function show(tab){
+  if(tab === "settings") drawSync();
   if(tab !== "detail" && wakeWanted) cookOff(true);
   setTimeout(timerDraw, 0);
   document.querySelectorAll(".tab").forEach(s=>s.classList.remove("active"));
@@ -2608,6 +2627,269 @@ function download(name, text, type){
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 200);
 }
+/* ---------- automatic backup ----------
+   Saves the book and the photos to a private GitHub repository, using a code (a token limited
+   to that one repository) pasted once in Settings. book.json holds the recipes; photos/<id>.json
+   holds one recipe's pictures, so a new photo uploads one small file and not the whole book.
+   The code and the bookkeeping live in their own localStorage key, never in the book. */
+const SKEY = "recipe.sync", DKEY = "recipe.sync.dirty";
+const SYNC_REPO = "recipe_book_backup";
+const syncApi = () => localStorage.getItem("recipe.sync.api") || "https://api.github.com";
+function syncState(){ try{ return JSON.parse(localStorage.getItem(SKEY)) || {}; }catch(e){ return {}; } }
+function syncPut(st){ localStorage.setItem(SKEY, JSON.stringify(st)); }
+function dirtyList(){ try{ return JSON.parse(localStorage.getItem(DKEY)) || []; }catch(e){ return []; } }
+function syncDirty(id){
+  const st = syncState();
+  if(!st.token) return;
+  const d = dirtyList();
+  if(d.indexOf(id) < 0){ d.push(id); localStorage.setItem(DKEY, JSON.stringify(d)); }
+  syncSoon();
+}
+function hashStr(str){
+  let h = 0x811c9dc5;
+  for(let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16) + ":" + str.length;
+}
+function b64utf8(text){
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for(let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function gh(st, method, path, body, raw){
+  const headers = {
+    "Authorization": "Bearer " + st.token,
+    "Accept": raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  if(body) headers["Content-Type"] = "application/json";
+  return fetch(syncApi() + path, { method:method, headers:headers, cache:"no-store",
+                                   body: body ? JSON.stringify(body) : undefined });
+}
+function ghWhy(res){
+  if(res.status === 401) return new Error("The backup code is no longer accepted. Make a new one and paste it in Settings.");
+  if(res.status === 403 || res.status === 404) return new Error("The backup code cannot reach the backup space.");
+  return new Error("The backup did not go through (" + res.status + "). It will try again.");
+}
+async function ghWrite(st, path, text, sha){
+  const url = "/repos/" + st.repo + "/contents/" + path;
+  const body = { message: "backup " + todayISO(), content: b64utf8(text) };
+  if(sha) body.sha = sha;
+  let res = await gh(st, "PUT", url, body);
+  if(res.status === 409 || res.status === 422){      /* the file is there already, or has moved on */
+    const cur = await gh(st, "GET", url);
+    if(cur.ok){ body.sha = (await cur.json()).sha; res = await gh(st, "PUT", url, body); }
+  }
+  if(!res.ok) throw ghWhy(res);
+  return (await res.json()).content.sha;
+}
+
+let syncBusy = false, syncAgain = false, syncTimer = null;
+function syncSoon(){
+  const st = syncState();
+  if(!st.token || !st.linked) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 4000);
+}
+async function syncNow(){
+  let st = syncState();
+  if(!st.token || !st.linked) return;
+  if(syncBusy){ syncAgain = true; return; }
+  if(navigator.onLine === false) return;
+  syncBusy = true;
+  try{
+    st.files = st.files || {};
+    const h = hashStr(JSON.stringify(db));
+    if(st.bookHash !== h){
+      const text = JSON.stringify({ v:1, saved: new Date().toISOString(), book: db });
+      st.bookSha = await ghWrite(st, "book.json", text, st.bookSha);
+      st.bookHash = h; syncPut(st);
+    }
+    const keys = await imgKeys();
+    const live = new Set(db.recipes.map(r => r.id));
+    const dirty = dirtyList();
+    for(const k of keys){
+      if(!live.has(k)) continue;
+      if(st.files[k] && dirty.indexOf(k) < 0) continue;
+      const val = await imgGet(k);
+      if(!val) continue;
+      const sha = await ghWrite(st, "photos/" + k + ".json", JSON.stringify(val), (st.files[k]||{}).sha);
+      st.files[k] = { sha: sha }; syncPut(st);
+    }
+    for(const k of Object.keys(st.files)){             /* pictures of recipes that have gone */
+      if(live.has(k) && keys.indexOf(k) >= 0) continue;
+      const res = await gh(st, "DELETE", "/repos/" + st.repo + "/contents/photos/" + k + ".json",
+                           { message:"removed " + todayISO(), sha: st.files[k].sha });
+      if(res.ok || res.status === 404 || res.status === 409 || res.status === 422) delete st.files[k];
+    }
+    const left = dirtyList().filter(k => dirty.indexOf(k) < 0);   /* anything touched meanwhile */
+    localStorage.setItem(DKEY, JSON.stringify(left));
+    st.at = Date.now(); st.count = db.recipes.length; st.err = "";
+  }catch(e){
+    st.err = e.message || "The backup did not go through.";
+  }
+  const now = syncState();
+  if(now.token === st.token) syncPut(st);               /* not if it was turned off meanwhile */
+  syncBusy = false;
+  drawSync(); drawSafe();
+  if(syncAgain){ syncAgain = false; syncSoon(); }
+}
+
+function agoShort(ms){
+  const m = Math.round((Date.now() - ms) / 60000);
+  if(m < 1) return "just now";
+  if(m < 60) return m + " min ago";
+  if(m < 60 * 24) return Math.round(m / 60) + " hr ago";
+  const d = new Date(ms);
+  return "on " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear();
+}
+function drawSync(){
+  const st = syncState(), el = $("syncStatus");
+  if(!el) return;
+  const on = !!(st.token && st.linked);
+  $("syncOffBox").classList.toggle("hidden", on);
+  $("syncOnBox").classList.toggle("hidden", !on);
+  if(!on) el.textContent = "Off. Your recipes are only on this phone.";
+  else if(st.err) el.textContent = "Stopped. " + st.err;
+  else if(st.at) el.textContent = "On. Last saved " + agoShort(st.at) + ", "
+                                + st.count + (st.count === 1 ? " recipe." : " recipes.");
+  else el.textContent = "On. Saving for the first time\u2026";
+}
+
+/* fetch the saved book; null when the backup space is still empty */
+async function syncFetchBook(st){
+  const res = await gh(st, "GET", "/repos/" + st.repo + "/contents/book.json", null, true);
+  if(res.status === 404) return null;
+  if(!res.ok) throw ghWhy(res);
+  const d = JSON.parse(await res.text());
+  return (d && d.book && Array.isArray(d.book.recipes)) ? d : null;
+}
+/* put the saved book on this phone.
+   "merge" adds what is missing and leaves the rest alone.
+   "restore" takes the saved version of every saved recipe, and keeps any extras on this phone.
+   "replace" swaps the lot. */
+async function syncApply(st, remote, mode){
+  const book = remote.book;
+  const have = new Set(db.recipes.map(r => r.id));
+  const fresh = book.recipes.filter(r => !have.has(r.id));
+  let ids;
+  if(mode === "replace"){ db = book; ids = new Set(book.recipes.map(r => r.id)); }
+  else if(mode === "restore"){
+    ids = new Set(book.recipes.map(r => r.id));
+    const extras = db.recipes.filter(r => !ids.has(r.id));
+    const keep = { name: db.name, colour: db.colour, mode: db.mode, theme: db.theme };
+    db = book;
+    extras.forEach(r => db.recipes.push(r));
+    Object.keys(keep).forEach(k => { if(keep[k]) db[k] = keep[k]; });
+  }
+  else{
+    fresh.forEach(r => db.recipes.push(r));
+    ids = new Set(fresh.map(r => r.id));
+    ["name","colour","mode","theme"].forEach(k => { if(!db[k] && book[k]) db[k] = book[k]; });
+  }
+  busy(true, "Bringing the photos back\u2026", "");
+  st.files = st.files || {};
+  const dir = await gh(st, "GET", "/repos/" + st.repo + "/contents/photos");
+  const list = dir.ok ? await dir.json() : [];
+  for(const f of (Array.isArray(list) ? list : [])){
+    const id = String(f.name || "").replace(/\.json$/, "");
+    if(!ids.has(id)) continue;
+    const res = await gh(st, "GET", "/repos/" + st.repo + "/contents/photos/" + f.name, null, true);
+    if(!res.ok) continue;
+    try{ await imgPut(id, JSON.parse(await res.text())); st.files[id] = { sha: f.sha }; }catch(e){}
+  }
+  /* what just came down is not news to send back up */
+  localStorage.setItem(DKEY, JSON.stringify(dirtyList().filter(k => !ids.has(k))));
+  syncPut(st);
+  save(); applyName(); applyTheme();
+  busy(false);
+  renderHome(); renderAll();
+  return mode === "merge" ? fresh.length : book.recipes.length;
+}
+
+async function syncConnect(token){
+  /* a phone that has never saved anything only holds the three starter recipes */
+  const untouched = localStorage.getItem(KEY) === null;
+  busy(true, "Checking the code\u2026", "");
+  try{
+    const st = { token: token };
+    const u = await gh(st, "GET", "/user");
+    if(!u.ok) throw (u.status === 401 ? new Error("That code was not accepted. Copy the whole thing and try again.") : ghWhy(u));
+    st.repo = (await u.json()).login + "/" + SYNC_REPO;
+    const r = await gh(st, "GET", "/repos/" + st.repo);
+    if(!r.ok) throw new Error("That code cannot reach the backup space. It needs to be made for " + SYNC_REPO + ".");
+    const remote = await syncFetchBook(st);
+    busy(false);
+    if(remote){
+      /* never overwrite a backup just because a code was pasted into a fresh phone */
+      const n = remote.book.recipes.length;
+      const ans = await askSheet("There is a backup already",
+        "<b>" + n + "</b> " + (n === 1 ? "recipe" : "recipes") + " saved"
+        + (remote.saved ? " on " + fmtDate(String(remote.saved).slice(0,10)) : "") + ". "
+        + "This phone has <b>" + db.recipes.length + "</b>.",
+        [{ label:"Bring it back onto this phone", value:"pull", primary:true },
+         { label:"Replace it with what is on this phone", value:"push", danger:true },
+         { label:"Cancel", value:null }]);
+      if(!ans) return;
+      st.linked = true; syncPut(st);
+      if(ans === "pull"){
+        const got = await syncApply(st, remote, untouched ? "replace" : "restore");
+        toast("Brought back " + got + (got === 1 ? " recipe." : " recipes."));
+      }
+    }else{
+      st.linked = true; syncPut(st);
+    }
+    $("syncToken").value = "";
+    drawSync(); drawSafe();
+    syncNow();
+  }catch(e){
+    busy(false);
+    tell(e.message || "That did not work.");
+  }
+}
+$("syncOn").addEventListener("click", ()=>{
+  const v = $("syncToken").value.trim();
+  if(!v){ toast("Paste the backup code in first."); return; }
+  syncConnect(v);
+});
+$("syncGo").addEventListener("click", async ()=>{
+  toast("Backing up\u2026");
+  await syncNow();
+  const st = syncState();
+  toast(st.err ? "It did not go through." : "Backed up.");
+});
+$("syncPull").addEventListener("click", async ()=>{
+  const st = syncState();
+  busy(true, "Looking\u2026", "");
+  try{
+    const remote = await syncFetchBook(st);
+    busy(false);
+    if(!remote){ tell("There is nothing saved yet.", "Nothing to bring back"); return; }
+    const have = new Set(db.recipes.map(r => r.id));
+    const fresh = remote.book.recipes.filter(r => !have.has(r.id)).length;
+    const ans = await askSheet("Bring everything back",
+      "<b>" + remote.book.recipes.length + "</b> recipes in the backup, "
+      + (fresh ? "<b>" + fresh + "</b> not on this phone." : "all of which are on this phone already."),
+      [{ label:"Add the missing ones", value:"merge", primary:true },
+       { label:"Replace everything on this phone", value:"replace", danger:true },
+       { label:"Cancel", value:null }]);
+    if(!ans) return;
+    const got = await syncApply(st, remote, ans);
+    show("home");
+    toast(ans === "replace" ? "Brought back " + got + " recipes."
+                            : (got ? "Added " + got + " recipes." : "Nothing was missing."));
+  }catch(e){ busy(false); tell(e.message || "That did not work."); }
+});
+$("syncStop").addEventListener("click", async ()=>{
+  const ans = await askSheet("Turn the automatic backup off?",
+    "What is already saved stays saved. New recipes will only be on this phone.",
+    [{ label:"Turn it off", value:"y", danger:true }, { label:"Leave it on", value:null }]);
+  if(!ans) return;
+  localStorage.removeItem(SKEY); localStorage.removeItem(DKEY);
+  show("settings"); drawSafe();
+});
+
 /* when a copy last left the phone, kept apart from the book so bringing a copy back cannot reset it */
 const BKEY = "recipe.backup";
 function backupInfo(){
@@ -2626,6 +2908,14 @@ function drawSafe(){
 
   const card = $("cardSafe");
   if(!card) return;
+  const sy = syncState();
+  if(sy.token && sy.linked){
+    const quiet = !sy.err || !!(b.later && daysAgo(b.later) < 3);
+    card.classList.toggle("hidden", quiet);
+    if(!quiet) $("safeMsg").textContent = "The automatic backup has stopped. " + sy.err
+      + " Until it is fixed, send a copy by hand.";
+    return;
+  }
   const added = n - (b.count || 0);
   const age = b.at ? daysAgo(b.at) : 9999;
   const snoozed = b.later && daysAgo(b.later) < 3;
@@ -2730,6 +3020,9 @@ $("btnCsv").addEventListener("click", ()=>{
 
 /* ---------- go ---------- */
 applyTheme(); applyName(); renderHome(); renderAll(); checkShareLink();
+drawSync(); syncSoon();
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "visible") syncSoon(); });
+window.addEventListener("online", syncSoon);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>

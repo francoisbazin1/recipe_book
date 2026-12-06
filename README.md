@@ -57,6 +57,11 @@ in the browser on the phone it is installed on.
   colour in the app is worked out from one hue, so a theme is three numbers in the stylesheet.
 - **A nudge to keep a copy** — after five new recipes, or a month with anything new, the Kitchen
   page says how many recipes live only on the phone and offers to send a copy.
+- **Automatic backup** — optional. Paste a GitHub token (limited to one private repository named
+  `recipe_book_backup`, Contents read and write) into Settings and every change is saved there a
+  few seconds later: `book.json` for the recipes, `photos/<id>.json` for each recipe's pictures, so
+  a new photo uploads one file. On a new phone, paste the same token and it offers to bring
+  everything back. It never overwrites an existing backup without asking.
 - **Backup and restore** — a JSON file with the photos in it, plus a CSV of the whole book.
   Restoring can add to what is already there rather than replacing it.
 
