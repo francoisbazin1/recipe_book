@@ -3,56 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fdf4ea" id="metaTheme">
+<meta name="theme-color" content="#f1f6fb" id="metaTheme">
 <title>Recipe Book</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
+  /* --h is the hue, --as and --al the strength and depth of the main colour.
+     Everything else is worked out from those, so a colour theme is three numbers. */
   :root{
     color-scheme: light;
-    --bg:#fdf4ea;
+    --h:212; --as:58%; --al:44%;
+    --bg:hsl(var(--h) 45% 96.5%);
     --surface:#ffffff;
-    --surface2:#fdf8f2;
-    --ink:#33231a;
-    --ink2:#7c6252;
-    --muted:#a99182;
-    --grid:#f0e2d4;
-    --baseline:#e0cdba;
-    --accent:#c9642e;
+    --surface2:hsl(var(--h) 50% 98%);
+    --ink:hsl(var(--h) 45% 16%);
+    --ink2:hsl(var(--h) 20% 41%);
+    --muted:hsl(var(--h) 15% 60%);
+    --grid:hsl(var(--h) 35% 92%);
+    --baseline:hsl(var(--h) 30% 84%);
+    --accent:hsl(var(--h) var(--as) var(--al));
+    --accent-hi:hsl(var(--h) 72% 67%);
     --accent-ink:#ffffff;
-    --accent-soft:#f7e3d4;
-    --green:#5f7d4a;
-    --chip:#f7e9dc;
-    --chip-ink:#8a5a38;
-    --chip-on:#c9642e;
+    --accent-soft:hsl(var(--h) 60% 92%);
+    --chip:hsl(var(--h) 50% 94%);
+    --chip-ink:hsl(var(--h) 40% 32%);
+    --chip-on:var(--accent);
     --chip-on-ink:#ffffff;
     --danger:#c23a3a;
-    --ring:rgba(51,35,26,.08);
-    --shadow:0 6px 24px rgba(140,85,45,.10);
+    --ring:hsl(var(--h) 45% 16% / .08);
+    --shadow:0 6px 24px hsl(var(--h) 55% 35% / .10);
+    --scrim:hsl(var(--h) 55% 9% / .5);
   }
   [data-theme="dark"]{
     color-scheme: dark;
-    --bg:#171210;
-    --surface:#241c18;
-    --surface2:#2c221c;
-    --ink:#fbeee2;
-    --ink2:#cbb0a0;
-    --muted:#9c8677;
-    --grid:#382c25;
-    --baseline:#4b3a30;
-    --accent:#e8905a;
-    --accent-ink:#2c160a;
-    --accent-soft:#4a3225;
-    --green:#9dbc84;
-    --chip:#33261f;
-    --chip-ink:#e4c2a8;
-    --chip-on:#e8905a;
-    --chip-on-ink:#2c160a;
+    --bg:hsl(var(--h) 28% 8%);
+    --surface:hsl(var(--h) 26% 13%);
+    --surface2:hsl(var(--h) 26% 16%);
+    --ink:hsl(var(--h) 60% 95%);
+    --ink2:hsl(var(--h) 28% 72%);
+    --muted:hsl(var(--h) 14% 55%);
+    --grid:hsl(var(--h) 26% 20%);
+    --baseline:hsl(var(--h) 25% 28%);
+    --accent:hsl(var(--h) 72% 67%);
+    --accent-ink:hsl(var(--h) 60% 12%);
+    --accent-soft:hsl(var(--h) 42% 24%);
+    --chip:hsl(var(--h) 30% 18%);
+    --chip-ink:hsl(var(--h) 45% 81%);
+    --chip-on:var(--accent);
+    --chip-on-ink:hsl(var(--h) 60% 12%);
     --danger:#ef7a7a;
-    --ring:rgba(255,235,220,.10);
+    --ring:hsl(var(--h) 80% 92% / .10);
     --shadow:0 6px 24px rgba(0,0,0,.35);
   }
+  [data-colour="green"] { --h:152; --as:48%; --al:32%; }
+  [data-colour="teal"]  { --h:186; --as:62%; --al:31%; }
+  [data-colour="purple"]{ --h:266; --as:42%; --al:50%; }
+  [data-colour="pink"]  { --h:334; --as:62%; --al:47%; }
+  [data-colour="red"]   { --h:356; --as:60%; --al:45%; }
+  [data-colour="orange"]{ --h:22;  --as:63%; --al:42%; }
+  .swatches{display:flex;flex-wrap:wrap;gap:10px}
+  .swatch{
+    border:none;cursor:pointer;font-family:inherit;background:var(--chip);color:var(--chip-ink);
+    font-size:13.5px;font-weight:600;padding:8px 14px 8px 9px;border-radius:999px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .swatch i{width:20px;height:20px;border-radius:50%;display:block}
+  .swatch.on{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink)}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html{height:100%}
   body{min-height:100%}   /* not height:100% - that eats the padding the nav needs */
@@ -324,7 +341,7 @@
   .btnrow>*{flex:1}
 
   /* sheet */
-  .scrim{position:fixed;inset:0;background:rgba(40,22,10,.45);display:none;z-index:40}
+  .scrim{position:fixed;inset:0;background:var(--scrim);display:none;z-index:40}
   .scrim.open{display:block}
   .sheet{
     position:fixed;left:0;right:0;bottom:0;z-index:50;max-width:520px;margin:0 auto;
@@ -340,7 +357,7 @@
   .sheetbtns .bigbtn{margin:0}
 
   /* busy */
-  .busy{position:fixed;inset:0;z-index:70;background:rgba(40,22,10,.55);
+  .busy{position:fixed;inset:0;z-index:70;background:var(--scrim);
     display:none;align-items:center;justify-content:center;padding:30px}
   .busy.open{display:flex}
   .busy .box{background:var(--surface);border-radius:20px;padding:26px 22px;text-align:center;max-width:300px}
@@ -360,7 +377,7 @@
   nav{
     position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:520px;margin:0 auto;
     background:var(--surface);
-    box-shadow:0 -1px 0 var(--ring), 0 -6px 24px rgba(140,85,45,.08);
+    box-shadow:0 -1px 0 var(--ring), 0 -6px 24px hsl(var(--h) 55% 35% / .08);
     display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));
   }
   nav button{
@@ -382,7 +399,7 @@
 <header>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
     <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#eda06a"/><stop offset="1" stop-color="#c9642e"/>
+      <stop offset="0" style="stop-color:var(--accent-hi)"/><stop offset="1" style="stop-color:hsl(var(--h) var(--as) var(--al))"/>
     </linearGradient></defs>
     <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#lg)"/>
     <g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round">
@@ -408,6 +425,15 @@
     </div>
 
     <button class="bigbtn" id="btnAdd">＋ Add a recipe</button>
+
+    <div class="card hidden" id="cardSafe">
+      <h2>ONLY ON THIS PHONE</h2>
+      <div class="noteline" id="safeMsg" style="margin-bottom:12px"></div>
+      <div class="btnrow">
+        <button class="bigbtn" id="safeGo" style="margin:0">Send a copy</button>
+        <button class="ghostbtn" id="safeLater">Later</button>
+      </div>
+    </div>
 
     <div class="card" id="cardEmpty">
       <div class="empty" style="padding:14px 6px">
@@ -524,6 +550,10 @@
   <!-- SETTINGS -->
   <section class="tab" id="tab-settings">
     <div class="card">
+      <h2>COLOUR</h2>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <div class="card">
       <h2>READING PHOTOS</h2>
       <label class="f">Your Claude key</label>
       <input type="password" id="apiKey" placeholder="Starts with sk-ant-" autocomplete="off">
@@ -547,6 +577,7 @@
         <button class="ghostbtn" id="btnRestore">Bring a copy back</button>
         <button class="ghostbtn" id="btnCsv">As a spreadsheet</button>
       </div>
+      <div class="hint" id="safeLast" style="margin:10px 0 0;font-weight:600"></div>
       <div class="hint">Everything lives on this phone, so a copy kept only here is lost with the phone. <b>Send a copy to yourself</b> opens the share sheet: pick your email (or Drive) and it is safe anywhere. One file, photos and all, so it will not be small. Bringing a copy back can add to what is here rather than replace it.</div>
     </div>
     <div class="card">
@@ -858,21 +889,42 @@ function applyTheme(){
     : window.matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   $("themeBtn").textContent = dark ? "☀️" : "🌙";
-  $("metaTheme").content = dark ? "#171210" : "#fdf4ea";
+  if(db.colour && db.colour !== "blue") document.documentElement.dataset.colour = db.colour;
+  else delete document.documentElement.dataset.colour;
+  /* the phone's own bar at the top takes the page colour */
+  $("metaTheme").content = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  drawSwatches();
 }
 $("themeBtn").addEventListener("click", ()=>{
   db.theme = document.documentElement.dataset.theme==="dark" ? "light" : "dark";
   save(); applyTheme();
 });
+const COLOURS = [["blue","Blue",212,58,44],["green","Green",152,48,32],["teal","Teal",186,62,31],
+                 ["purple","Purple",266,42,50],["pink","Pink",334,62,47],["red","Red",356,60,45],
+                 ["orange","Orange",22,63,42]];
+function drawSwatches(){
+  const el = $("swatches");
+  if(!el) return;
+  el.innerHTML = "";
+  const cur = db.colour || "blue";
+  COLOURS.forEach(c=>{
+    const b = document.createElement("button");
+    b.className = "swatch" + (cur === c[0] ? " on" : "");
+    b.innerHTML = '<i style="background:hsl(' + c[2] + ' ' + c[3] + '% ' + c[4] + '%)"></i>' + c[1];
+    b.addEventListener("click", ()=>{ db.colour = c[0]; save(); applyTheme(); });
+    el.appendChild(b);
+  });
+}
 function applyName(){
   const t = $("appTitle");
   t.childNodes[0].nodeValue = db.name || "Recipe Book";
   document.title = db.name || "Recipe Book";
 }
-$("appTitle").addEventListener("click", ()=>{
-  const n = prompt("Call it what you like.", db.name||"Recipe Book");
+$("appTitle").addEventListener("click", async ()=>{
+  const n = await askInput("Name your book", "Call it what you like", "Recipe Book", "",
+                           { value: db.name || "Recipe Book", ok:"Save" });
   if(n === null) return;
-  db.name = n.trim();
+  db.name = n;
   save(); applyName();
 });
 
@@ -936,6 +988,7 @@ function fillList(el, list, empty, hintFor){
 
 /* ---------- home ---------- */
 function renderHome(){
+  drawSafe();
   const rs = db.recipes;
   $("heroCount").textContent = rs.length;
   $("heroLabel").textContent = rs.length===1 ? "recipe" : "recipes";
@@ -1380,7 +1433,7 @@ $("fileShot").addEventListener("change", async e=>{
     toast("Saved.");
   }catch(err){
     busy(false);
-    alert("That photo would not save. " + (err.message || ""));
+    tell("That photo would not save. " + (err.message || ""));
   }
 });
 
@@ -1402,7 +1455,7 @@ async function wakeGrab(){
 async function cookOn(){
   const got = await wakeGrab();
   if(!got){
-    alert("This phone will not let the app keep the screen on. "
+    tell("This phone will not let the app keep the screen on. "
         + "Turn the screen timeout up in the phone's display settings instead.");
     return;
   }
@@ -1658,7 +1711,7 @@ async function makePlan(){
     toast("Plan ready.");
   }catch(err){
     busy(false);
-    alert(err.message || "That did not work.");
+    tell(err.message || "That did not work.");
   }
 }
 $("btnPlan").addEventListener("click", makePlan);
@@ -1944,8 +1997,9 @@ function timerPresets(){
   const other = document.createElement("button");
   other.className = "chip add";
   other.textContent = "\uff0b Other";
-  other.addEventListener("click", ()=>{
-    const v = prompt("How many minutes?", "15");
+  other.addEventListener("click", async ()=>{
+    const v = await askInput("Timer", "How many minutes?", "15", "",
+                             { value:"15", mode:"numeric", ok:"Start" });
     const n = Math.round(parseFloat(v));
     if(n > 0) timerStart(n);
   });
@@ -1979,9 +2033,10 @@ $("btnMade").addEventListener("click", ()=>{
   if(r.made.includes(t)){ toast("Already down for today."); return; }
   r.made.push(t); save(); renderDetail(); toast("Cooked today.");
 });
-$("btnAddCmt").addEventListener("click", ()=>{
+$("btnAddCmt").addEventListener("click", async ()=>{
   const r = byId(view.id); if(!r) return;
-  const t = prompt("How did it go?");
+  const t = await askInput("Add a note", "How did it go?", "Needed longer. Kids loved it.", "",
+                           { area:true, ok:"Save" });
   if(t && t.trim()){
     r.comments = r.comments || [];
     r.comments.push({ d: todayISO(), t: t.trim() });
@@ -1990,7 +2045,10 @@ $("btnAddCmt").addEventListener("click", ()=>{
 });
 $("btnDelete").addEventListener("click", async ()=>{
   const r = byId(view.id); if(!r) return;
-  if(!confirm('Delete "' + (r.title||"this recipe") + '"? You cannot undo this.')) return;
+  const sure = await askSheet("Delete this recipe?",
+    "<b>" + esc(r.title || "This recipe") + "</b><br>You cannot undo this.",
+    [{ label:"Delete", value:"y", danger:true }, { label:"Keep it", value:null }]);
+  if(!sure) return;
   db.recipes = db.recipes.filter(x=>x.id!==r.id);
   save();
   try{ await imgDel(r.id); }catch(e){}
@@ -2061,33 +2119,57 @@ function sourceRow(){
   add.className = "chip add";
   add.textContent = "＋ Other";
   add.addEventListener("click", ()=>{
-    const v = prompt("Where did this come from?", fState.source || "");
-    if(v && v.trim()){ fState.source = v.trim(); sourceRow(); }
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.placeholder = "Where from?";
+    inp.style.cssText = "flex:1;min-width:150px;border-radius:999px;padding:8px 14px";
+    let done = false;
+    const commit = ()=>{
+      if(done || !fState) return;
+      done = true;
+      const v = inp.value.trim();
+      if(v) fState.source = v;
+      sourceRow();
+    };
+    inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); commit(); } });
+    inp.addEventListener("blur", commit);
+    el.replaceChild(inp, add);
+    inp.focus();
   });
   el.appendChild(add);
 }
 
 /* one text field in the sheet. Resolves to the typed text, or null. */
-function askInput(title, label, placeholder, help){
+function tell(msg, title){
+  return askSheet(title || "That did not work", esc(msg || ""),
+    [{ label:"OK", value:null, primary:true }]);
+}
+/* opts: value (what is in the box to start), mode ("numeric"), area (several lines), ok (button word) */
+function askInput(title, label, placeholder, help, opts){
+  opts = opts || {};
   return new Promise(res=>{
     $("sheetTitle").textContent = title;
     $("sheetBody").innerHTML =
       '<label class="f">' + label + '</label>' +
-      '<input type="text" id="askField" placeholder="' + placeholder + '" autocomplete="off">' +
+      (opts.area
+        ? '<textarea id="askField" placeholder="' + placeholder + '"></textarea>'
+        : '<input type="text" id="askField" placeholder="' + placeholder + '" autocomplete="off"'
+          + (opts.mode ? ' inputmode="' + opts.mode + '"' : '') + '>') +
       (help ? '<div class="hint">' + help + '</div>' : '') +
       '<div id="askBtns" style="margin-top:18px"></div>';
+    $("askField").value = opts.value || "";
     const go = ()=>{
       const v = $("askField").value.trim();
       askResolve = null; closeSheet(); res(v || null);
     };
     const ok = document.createElement("button");
-    ok.className = "bigbtn"; ok.textContent = "Go";
+    ok.className = "bigbtn"; ok.textContent = opts.ok || "Go";
     ok.addEventListener("click", go);
     const no = document.createElement("button");
     no.className = "ghostbtn wide"; no.textContent = "Cancel";
     no.addEventListener("click", ()=>{ askResolve = null; closeSheet(); res(null); });
     $("askBtns").appendChild(ok); $("askBtns").appendChild(no);
-    $("askField").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+    if(!opts.area) $("askField").addEventListener("keydown", e => { if(e.key === "Enter") go(); });
     askResolve = res;
     $("scrim").classList.add("open");
     $("sheet").classList.add("open");
@@ -2145,6 +2227,7 @@ async function saveSheet(){
     const near = findSimilar(r, r.id);
     if(near){
       const lm = lastMade(near.recipe);
+      const keepPhoto = pendingPhoto, keepPages = pendingPages;   /* the panel clears these */
       const ans = await askSheet("You may have this already",
         "Looks like <b>" + esc(near.recipe.title) + "</b>" +
         (near.recipe.source ? ", from " + esc(near.recipe.source) : "") +
@@ -2152,8 +2235,14 @@ async function saveSheet(){
         [{ label:"Open that one", value:"open", primary:true },
          { label:"Add it anyway", value:"add" },
          { label:"Back", value:null }]);
-      if(!ans) return;
+      if(!ans){                       /* Back: put the form back as it was */
+        openSheet(r);
+        $("sheetTitle").textContent = "New recipe";
+        pendingPhoto = keepPhoto; pendingPages = keepPages;
+        return;
+      }
       if(ans === "open"){ closeSheet(); openDetail(near.recipe.id); return; }
+      pendingPhoto = keepPhoto; pendingPages = keepPages;
     }
   }
 
@@ -2244,7 +2333,8 @@ async function shareRecipe(r){
     catch(e){ if(e && e.name === "AbortError") return; }
   }
   try{ await navigator.clipboard.writeText(url); toast("Link copied. Paste it into a message."); }
-  catch(e){ prompt("Copy this link and send it:", url); }
+  catch(e){ askInput("Copy this link", "Press and hold to copy, then send it", "", "",
+                     { value:url, ok:"Done" }); }
 }
 $("btnShare").addEventListener("click", ()=>{
   const r = byId(view.id);
@@ -2258,7 +2348,7 @@ async function offerImport(code){
     list = await unpackRecipes(code);
     if(!list.length) throw new Error("empty");
   }catch(e){
-    alert("That link did not work. Ask for it again, and check the whole thing came across.");
+    tell("That link did not work. Ask for it again, and check the whole thing came across.");
     return;
   }
   const names = list.map(r => "\u2022 " + esc(r.title || "Untitled")).join("<br>");
@@ -2442,7 +2532,7 @@ async function scanPhotos(files){
     toast("Check it before you save.");
   }catch(err){
     busy(false);
-    alert(err.message || "That did not work.");
+    tell(err.message || "That did not work.");
   }
 }
 $("filePages").addEventListener("change", e=>{
@@ -2482,7 +2572,7 @@ async function scanLink(url){
     toast("Have a read through before you save.");
   }catch(err){
     busy(false);
-    alert(err.message || "That page would not read. Try a screenshot of it instead.");
+    tell(err.message || "That page would not read. Try a screenshot of it instead.");
   }
 }
 
@@ -2518,6 +2608,38 @@ function download(name, text, type){
   document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 200);
 }
+/* when a copy last left the phone, kept apart from the book so bringing a copy back cannot reset it */
+const BKEY = "recipe.backup";
+function backupInfo(){
+  try{ return JSON.parse(localStorage.getItem(BKEY)) || {}; }catch(e){ return {}; }
+}
+function markBackedUp(){
+  localStorage.setItem(BKEY, JSON.stringify({ at: todayISO(), count: db.recipes.length }));
+  drawSafe();
+}
+function drawSafe(){
+  const b = backupInfo(), n = db.recipes.length;
+  const last = $("safeLast");
+  if(last) last.textContent = b.at
+    ? "Last copy: " + fmtDate(b.at) + ", " + b.count + (b.count === 1 ? " recipe." : " recipes.")
+    : "No copy made yet.";
+
+  const card = $("cardSafe");
+  if(!card) return;
+  const added = n - (b.count || 0);
+  const age = b.at ? daysAgo(b.at) : 9999;
+  const snoozed = b.later && daysAgo(b.later) < 3;
+  /* speak up after five new recipes, or a month with anything new */
+  const due = n >= 5 && !snoozed && (added >= 5 || (added > 0 && age >= 30));
+  card.classList.toggle("hidden", !due);
+  if(!due) return;
+  $("safeMsg").textContent = b.at
+    ? added + " new " + (added === 1 ? "recipe" : "recipes") + " since the last copy on "
+      + fmtDate(b.at) + ". If the phone goes, so do they."
+    : "All " + n + " recipes live only on this phone. If it goes, so do they. "
+      + "Send a copy to your email and they are safe.";
+}
+
 async function buildBackup(){
   const photos = {};
   for(const k of await imgKeys()){
@@ -2529,8 +2651,8 @@ $("btnBackup").addEventListener("click", async ()=>{
   busy(true, "Saving…", "Photos take a moment.");
   try{
     download("my-recipes-" + todayISO() + ".json", await buildBackup());
-    busy(false); toast("Saved to your downloads.");
-  }catch(e){ busy(false); alert("Backup failed: " + e.message); }
+    busy(false); markBackedUp(); toast("Saved to your downloads.");
+  }catch(e){ busy(false); tell("Backup failed: " + e.message); }
 });
 $("btnShareBackup").addEventListener("click", async ()=>{
   busy(true, "Getting it ready…", "Photos take a moment.");
@@ -2539,13 +2661,20 @@ $("btnShareBackup").addEventListener("click", async ()=>{
     const file = new File([text], "my-recipes-" + todayISO() + ".json", {type:"application/json"});
     busy(false);
     if(navigator.canShare && navigator.canShare({files:[file]})){
-      try{ await navigator.share({files:[file], title:"Recipe book backup"}); }
-      catch(e){ /* share sheet closed */ }
+      try{ await navigator.share({files:[file], title:"Recipe book backup"}); markBackedUp(); }
+      catch(e){ /* share sheet closed without sending, so it does not count */ }
     }else{
       download("my-recipes-" + todayISO() + ".json", text);
+      markBackedUp();
       toast("Sharing is not available here, so it went to your downloads instead.");
     }
-  }catch(e){ busy(false); alert("Backup failed: " + e.message); }
+  }catch(e){ busy(false); tell("Backup failed: " + e.message); }
+});
+$("safeGo").addEventListener("click", ()=> $("btnShareBackup").click());
+$("safeLater").addEventListener("click", ()=>{
+  const b = backupInfo(); b.later = todayISO();
+  localStorage.setItem(BKEY, JSON.stringify(b));
+  drawSafe();
 });
 $("btnRestore").addEventListener("click", ()=> $("fileRestore").click());
 $("fileRestore").addEventListener("change", e=>{
@@ -2582,7 +2711,7 @@ $("fileRestore").addEventListener("change", e=>{
       renderHome(); renderAll(); show("home");
       toast(ans === "replace" ? ("Brought back " + n + " recipes.")
                               : (n ? "Added " + n + " recipes." : "Nothing new in there."));
-    }catch(err){ busy(false); alert(err.message); }
+    }catch(err){ busy(false); tell(err.message); }
   };
   fr.readAsText(f);
 });

@@ -53,6 +53,10 @@ in the browser on the phone it is installed on.
   it, and that is that. No key needed at either end, and nothing of theirs is overwritten.
   If the link opens in the wrong place (an iPhone with the app on the home screen keeps separate
   storage from Safari), paste the link into the box in Settings instead.
+- **Colour** — blue by default, with green, teal, purple, pink, red and orange in Settings. Every
+  colour in the app is worked out from one hue, so a theme is three numbers in the stylesheet.
+- **A nudge to keep a copy** — after five new recipes, or a month with anything new, the Kitchen
+  page says how many recipes live only on the phone and offers to send a copy.
 - **Backup and restore** — a JSON file with the photos in it, plus a CSV of the whole book.
   Restoring can add to what is already there rather than replacing it.
 
